@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#070d18">
+<meta name="description" content="Comprime audio, vídeo, imagen, texto y PDF en tu propio dispositivo, con distintas calidades y sin marca de agua.">
+<title>Compresor total · panchomira</title>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#f4f6fa; --ink:#101828; --muted:#5b6b82;
+  --line:#d7dee9; --accent:#0b6bcb; --accent-ink:#ffffff; --lime:#3d8b00; --lime-bg:#e7f4d8;
+  --amber:#9a6200; --amber-bg:#fdf0d3; --red:#b3261e; --red-bg:#fdecea;
+  --track:#dbe3ee; --shadow:0 10px 30px rgba(16,24,40,.10);
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#070d18; --panel:#0e1726; --panel2:#111e31; --ink:#eaf1fb; --muted:#93a5bd;
+    --line:#22334d; --accent:#2f9bff; --accent-ink:#04121f; --lime:#9be15d; --lime-bg:#1c2f12;
+    --amber:#ffc95c; --amber-bg:#33270c; --red:#ff8a80; --red-bg:#381512;
+    --track:#1d2c44; --shadow:0 12px 34px rgba(0,0,0,.45);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+main{max-width:1060px;margin:0 auto;padding:20px 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.6rem);line-height:1.08;margin:6px 0 8px;letter-spacing:-.02em}
+h1 .thin{color:var(--accent)}
+.lede{color:var(--muted);font-size:1.02rem;line-height:1.5;margin:0 0 16px;max-width:44rem}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.badges li{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:.86rem;font-weight:600}
+.badges li b{color:var(--lime)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+.panel h2{font-size:1.05rem;margin:0 0 4px}
+.panel .sub{color:var(--muted);font-size:.9rem;margin:0 0 14px;line-height:1.45}
+
+/* Zona de soltar */
+.drop{
+  border:2.5px dashed var(--accent);border-radius:20px;background:var(--panel2);
+  padding:34px 18px;text-align:center;cursor:pointer;transition:background .15s,transform .15s;
+}
+.drop:hover,.drop.over{background:var(--lime-bg)}
+.drop.over{transform:scale(1.01)}
+.drop svg{width:52px;height:52px;color:var(--accent)}
+.drop .big{font-size:1.25rem;font-weight:800;margin:10px 0 4px}
+.drop .small{color:var(--muted);font-size:.92rem;line-height:1.5}
+.types{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.types span{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:.85rem;font-weight:700}
+.types svg{width:16px;height:16px;color:var(--accent)}
+input[type=file]{display:none}
+
+/* Controles */
+.grid{display:grid;grid-template-columns:1fr;gap:18px}
+@media(min-width:760px){.grid{grid-template-columns:1.25fr 1fr}}
+label.lbl{display:block;font-weight:800;font-size:.92rem;margin:0 0 8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.seg button{
+  min-height:52px;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);
+  border-radius:14px;font:inherit;font-weight:800;font-size:.92rem;cursor:pointer;padding:6px 4px;line-height:1.2;
+}
+.seg button small{display:block;font-weight:600;color:var(--muted);font-size:.74rem;margin-top:2px}
+.seg button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.seg button[aria-pressed=true] small{color:var(--accent-ink);opacity:.85}
+.slider-row{display:flex;align-items:center;gap:12px;margin-top:14px}
+.slider-row output{font-weight:800;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;min-height:36px;accent-color:var(--accent);width:100%}
+.hint{color:var(--muted);font-size:.85rem;line-height:1.5;margin:8px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:700;font-size:.95rem;padding:4px 0}
+.switch input{width:24px;height:24px;accent-color:var(--accent);flex:none}
+select,input[type=number]{
+  min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);
+  color:var(--ink);font:inherit;font-weight:700;padding:6px 10px;
+}
+input[type=number]{width:7.5em}
+.field{margin-bottom:12px}
+.field .lbl{margin-bottom:6px}
+details.adv{margin-top:6px;border-top:1px solid var(--line);padding-top:12px}
+details.adv summary{min-height:40px;display:flex;align-items:center;font-weight:800;cursor:pointer;font-size:.95rem}
+.adv-grid{display:grid;grid-template-columns:1fr;gap:6px 18px;margin-top:8px}
+@media(min-width:640px){.adv-grid{grid-template-columns:1fr 1fr}}
+.adv-grid .field select{width:100%}
+
+/* Botones */
+.btn{
+  min-height:52px;border:0;border-radius:14px;padding:12px 20px;font:inherit;font-weight:800;
+  font-size:1rem;cursor:pointer;display:inline-flex;align-items:center;gap:9px;justify-content:center;text-decoration:none;
+}
+.btn svg{width:20px;height:20px;flex:none}
+.btn-main{background:var(--accent);color:var(--accent-ink);flex:1;min-width:min(100%,260px)}
+.btn-main:disabled{opacity:.45;cursor:not-allowed}
+.btn-ghost{background:var(--panel2);color:var(--ink);border:1.5px solid var(--line)}
+.btn-ghost:disabled{opacity:.45;cursor:not-allowed}
+.btn-small{min-height:44px;padding:9px 15px;font-size:.92rem;border-radius:12px}
+.btn-danger{background:var(--red-bg);color:var(--red)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+
+/* Cola */
+.totals{display:none;flex-wrap:wrap;gap:10px;align-items:center;background:var(--lime-bg);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px;font-weight:700}
+.totals.show{display:flex}
+.totals .pct{font-size:1.5rem;font-weight:900;color:var(--lime)}
+.totals .sep{color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:26px 10px;line-height:1.55}
+.card{border:1px solid var(--line);border-radius:16px;background:var(--panel2);padding:14px;margin-bottom:12px}
+.card-top{display:flex;gap:12px;align-items:flex-start}
+.thumb{width:56px;height:56px;border-radius:12px;flex:none;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb svg{width:26px;height:26px;color:var(--accent)}
+.card-main{flex:1;min-width:0}
+.fname{font-weight:800;word-break:break-all;line-height:1.3}
+.fmeta{color:var(--muted);font-size:.86rem;margin-top:3px;line-height:1.45}
+.icon-btn{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--muted);cursor:pointer;border-radius:12px;font-size:1.15rem;flex:none}
+.bars{margin-top:12px;display:grid;gap:7px}
+.bar-row{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;font-size:.84rem;font-weight:700}
+.bar-row .val{font-variant-numeric:tabular-nums;color:var(--muted)}
+.bar{height:12px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--muted);transition:width .5s}
+.bar.after i{background:var(--lime)}
+.saved{display:inline-block;background:var(--lime-bg);color:var(--lime);font-weight:900;border-radius:999px;padding:4px 12px;font-size:.9rem;margin-top:10px}
+.saved.bad{background:var(--amber-bg);color:var(--amber)}
+.status{margin-top:10px;font-size:.9rem;color:var(--muted);line-height:1.5}
+.status.err{color:var(--red);font-weight:700}
+.status.warn{color:var(--amber);font-weight:700}
+.progress{height:10px;background:var(--track);border-radius:99px;overflow:hidden;margin-top:10px;display:none}
+.progress.show{display:block}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.card-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.compare{margin-top:14px}
+.compare .cap{display:flex;justify-content:space-between;font-size:.82rem;font-weight:800;color:var(--muted);margin-bottom:6px}
+.cmp-wrap{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;max-height:420px}
+.cmp-wrap img{display:block;width:100%;max-height:420px;object-fit:contain}
+.cmp-wrap .after-img{position:absolute;inset:0;height:100%}
+.compare input[type=range]{width:100%}
+.media-pair{display:grid;grid-template-columns:1fr;gap:12px;margin-top:14px}
+@media(min-width:640px){.media-pair{grid-template-columns:1fr 1fr}}
+.media-pair figure{margin:0}
+.media-pair figcaption{font-size:.82rem;font-weight:800;color:var(--muted);margin-bottom:6px}
+.media-pair audio,.media-pair video{width:100%;border-radius:12px;background:#000}
+.media-pair video{max-height:300px}
+.note{background:var(--amber-bg);color:var(--amber);border-radius:14px;padding:12px 14px;font-size:.9rem;line-height:1.55;font-weight:600;margin-top:14px}
+.foot{color:var(--muted);font-size:.88rem;line-height:1.6;margin-top:20px}
+.foot b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Comprime <span class="thin">todo</span>, sin subir nada</h1>
+  <p class="lede">Audio, vídeo, imagen, texto y PDF, con la calidad que tú elijas. Todo se hace en tu propio móvil u ordenador: tus archivos no salen de aquí y el resultado va <b>sin marca de agua</b>.</p>
+  <ul class="badges">
+    <li><b>Sin marca</b> de agua</li>
+    <li>Sin cuenta ni registro</li>
+    <li>Privado: no se sube nada</li>
+    <li>Varios archivos a la vez</li>
+  </ul>
+
+  <section class="panel" aria-label="Elegir archivos">
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="Toca para elegir archivos o arrástralos aquí">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      <div class="big">Toca para elegir archivos</div>
+      <div class="small">O arrástralos aquí. Puedes meter varios de golpe y mezclar tipos.</div>
+      <div class="types" aria-hidden="true">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Audio</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/></svg>Vídeo</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>Imagen</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Texto y PDF</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1zM10 12h4"/></svg>ZIP</span>
+      </div>
+    </div>
+    <input type="file" id="picker" multiple aria-label="Elegir archivos">
+  </section>
+
+  <section class="panel" aria-label="Calidad y opciones">
+    <h2>Calidad</h2>
+    <p class="sub">Un solo ajuste para todo: cada tipo de archivo lo traduce a lo suyo (resolución, bitrate, páginas del PDF…).</p>
+    <div class="grid">
+      <div>
+        <div class="seg" id="presets" role="group" aria-label="Calidades predefinidas">
+          <button type="button" data-q="85" aria-pressed="false">Ligera<small>casi igual</small></button>
+          <button type="button" data-q="65" aria-pressed="true">Equilibrada<small>la de siempre</small></button>
+          <button type="button" data-q="45" aria-pressed="false">Fuerte<small>para enviar</small></button>
+          <button type="button" data-q="25" aria-pressed="false">Extrema<small>mínimo peso</small></button>
+        </div>
+        <div class="slider-row">
+          <label class="lbl" for="quality" style="margin:0">Ajuste fino</label>
+          <input type="range" id="quality" min="10" max="100" step="1" value="65">
+          <output id="qualityOut" for="quality">65</output>
+        </div>
+        <p class="hint" id="qualityHint"></p>
+      </div>
+      <div>
+        <div class="field">
+          <label class="switch"><input type="checkbox" id="targetOn"> Quiero un tamaño objetivo</label>
+          <div class="row" id="targetRow" hidden>
+            <input type="number" id="targetVal" min="10" step="any" value="5" aria-label="Tamaño objetivo">
+            <select id="targetUnit" aria-label="Unidad del tamaño objetivo">
+              <option value="1024">KB</option>
+              <option value="1048576" selected>MB</option>
+            </select>
+            <span class="hint" style="margin:0">por archivo, como máximo</span>
+          </div>
+          <p class="hint">Útil para límites de correo o WhatsApp. Se ajusta la calidad sola hasta caber; si ni con la mínima cabe, te lo digo y te dejo lo más pequeño posible.</p>
+        </div>
+        <label class="switch"><input type="checkbox" id="stripMeta" checked> Quitar metadatos (ubicación, cámara, autor, fechas…)</label>
+        <p class="hint">Al recomprimir, la imagen, el audio y el vídeo ya salen limpios. En PDF y ZIP se borran también título, autor y fechas.</p>
+      </div>
+    </div>
+
+    <details class="adv">
+      <summary>Formatos y ajustes por tipo</summary>
+      <div class="adv-grid">
+        <div class="field">
+          <label class="lbl" for="imgFormat">Imagen sale como</label>
+          <select id="imgFormat">
+            <option value="auto" selected>Automático (JPG, o PNG si tiene transparencia)</option>
+            <option value="image/jpeg">JPG — fotos, el que menos pesa</option>
+            <option value="image/webp">WebP — aún menos, no lo abre todo</option>
+            <option value="image/png">PNG — sin pérdida, pesa más</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="lbl" for="audioFormat">Audio sale como</label>
+          <select id="audioFormat">
+            <option value="mp3" selected>MP3 — el universal</option>
+            <option value="wav">WAV — sin comprimir, pesa mucho</option>
+          </select>
+          <label class="switch"><input type="checkbox" id="audioMono"> Pasar a mono (voz, mitad de peso)</label>
+        </div>
+        <div class="field">
+          <label class="lbl" for="videoHeight">Vídeo, altura máxima</label>
+          <select id="videoHeight">
+            <option value="0" selected>Según la calidad elegida</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+            <option value="360">360p</option>
+            <option value="240">240p</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="lbl" for="pdfMode">PDF</label>
+          <select id="pdfMode">
+            <option value="auto" selected>Automático (conserva el texto; si no cabe en el tamaño objetivo, aprieta más)</option>
+            <option value="text">Conservar texto y enlaces (limpia y recomprime)</option>
+            <option value="image">Máxima compresión (páginas como imagen, se pierde el texto seleccionable)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="lbl" for="textMode">Texto sale como</label>
+          <select id="textMode">
+            <option value="zip" selected>ZIP — se abre en cualquier sitio</option>
+            <option value="gz">GZ — aprieta igual, menos conocido</option>
+          </select>
+          <label class="switch"><input type="checkbox" id="textClean"> Limpiar espacios y líneas en blanco de sobra</label>
+        </div>
+        <div class="field">
+          <label class="lbl" for="zipName">Nombre del ZIP de varios archivos</label>
+          <input type="number" id="zipDummy" hidden>
+          <input type="text" id="zipName" value="comprimidos" maxlength="60" style="min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font:inherit;font-weight:700;padding:6px 10px;width:100%">
+        </div>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button class="btn btn-main" id="compressBtn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v4H4M16 3v4h4M8 21v-4H4M16 21v-4h4"/><path d="m4 7 5 5M20 7l-5 5M4 17l5-5M20 17l-5-5"/></svg>
+        Comprimir
+      </button>
+      <button class="btn btn-ghost" id="zipOriginalsBtn" disabled>Meter todo en un ZIP tal cual</button>
+      <button class="btn btn-ghost btn-danger" id="cancelBtn" hidden>Cancelar</button>
+    </div>
+    <p class="hint" id="workHint">El vídeo se recomprime en tiempo real (un vídeo de 2 minutos tarda unos 2 minutos) y conviene no cerrar esta pestaña mientras tanto. Lo demás va rápido.</p>
+  </section>
+
+  <section class="panel" aria-label="Archivos">
+    <h2>Tus archivos</h2>
+    <p class="sub">Antes y después, con lo que ahorras en cada uno.</p>
+    <div class="totals" id="totals" aria-live="polite"></div>
+    <div id="queue"><p class="empty">Todavía no hay nada. Elige unos archivos arriba y a comprimir.</p></div>
+    <div class="actions" id="queueActions" hidden>
+      <button class="btn btn-ghost" id="downloadZipBtn" disabled>Descargar resultados en un ZIP</button>
+      <button class="btn btn-ghost" id="clearBtn">Vaciar la lista</button>
+    </div>
+  </section>
+
+  <p class="foot"><b>Qué hace con cada tipo.</b> Imagen: reduce resolución y calidad JPG/WebP. Audio: MP3 con el bitrate según calidad (o el que quepa en tu tamaño objetivo). Vídeo: baja resolución y bitrate grabándolo de nuevo en tu navegador. Texto y archivos sueltos: ZIP/GZ al máximo nivel. PDF: limpia metadatos y recomprime, o convierte las páginas en imagen si pides máxima compresión. Un ZIP que metas se vuelve a empaquetar más apretado. Si un archivo ya está muy comprimido (un MP3 flojo, un JPG de WhatsApp), puede que apenas baje: te lo muestro tal cual, sin inventar ahorros.</p>
+  <p style="text-align:center;color:var(--muted);font-size:.85rem;margin:28px 0 0">Creado por © panchomira</p>
+</main>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var queue=[]; var nextId=1; var working=false; var cancelFlag=false;
+
+if(window.pdfjsLib){ pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
+
+/* ---------- utilidades ---------- */
+function fmtBytes(n){
+  if(n==null||isNaN(n))return "—";
+  if(n<1024)return n+" B";
+  var u=["KB","MB","GB"],i=-1;
+  do{n/=1024;i++}while(n>=1024&&i<u.length-1);
+  return (n>=100?n.toFixed(0):n>=10?n.toFixed(1):n.toFixed(2)).replace(".",",")+" "+u[i];
+}
+function fmtDur(s){
+  if(!isFinite(s)||s==null)return "";
+  s=Math.round(s);var m=Math.floor(s/60),h=Math.floor(m/60);
+  if(h)return h+" h "+(m%60)+" min";
+  if(m)return m+" min "+(s%60)+" s";
+  return s+" s";
+}
+function baseName(name){return name.replace(/\.[^.]+$/,"")||name}
+function extOf(name){var m=/\.([^.]+)$/.exec(name);return m?m[1].toLowerCase():""}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function lerp(a,b,t){return a+(b-a)*t}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function quality(){return parseInt($("quality").value,10)}
+function targetBytes(){
+  if(!$("targetOn").checked)return 0;
+  var v=parseFloat($("targetVal").value);
+  if(!v||v<=0)return 0;
+  return Math.floor(v*parseInt($("targetUnit").value,10));
+}
+function stripMeta(){return $("stripMeta").checked}
+function zipLevel(){return clamp(Math.round(lerp(9,6,(quality()-10)/90)),6,9)}
+
+var TYPE_LABEL={image:"Imagen",audio:"Audio",video:"Vídeo",pdf:"PDF",text:"Texto",zip:"ZIP",other:"Archivo"};
+function detectType(file){
+  var t=file.type||"",e=extOf(file.name);
+  if(t.indexOf("image/")===0||["jpg","jpeg","png","webp","gif","bmp","avif","heic","heif"].indexOf(e)>=0)return"image";
+  if(t.indexOf("audio/")===0||["mp3","wav","m4a","aac","ogg","oga","opus","flac","wma","aiff","aif"].indexOf(e)>=0)return"audio";
+  if(t.indexOf("video/")===0||["mp4","mov","webm","mkv","avi","m4v","3gp"].indexOf(e)>=0)return"video";
+  if(t==="application/pdf"||e==="pdf")return"pdf";
+  if(t==="application/zip"||t==="application/x-zip-compressed"||e==="zip")return"zip";
+  if(t.indexOf("text/")===0||["txt","md","csv","log","json","xml","html","htm","srt","vtt","ini","yml","yaml"].indexOf(e)>=0)return"text";
+  return"other";
+}
+var ICONS={
+  image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>',
+  audio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+  video:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="m17 10 5-3v10l-5-3"/></svg>',
+  pdf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+  text:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+  zip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1zM10 12h4"/></svg>',
+  other:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>'
+};
+
+/* ---------- parámetros según calidad ---------- */
+function imageParams(q){
+  var maxDim = q>=92?Infinity:Math.round(lerp(640,3840,Math.pow((q-10)/90,1.6)));
+  return {maxDim:maxDim, q:lerp(0.35,0.95,(q-10)/90)};
+}
+function audioParams(q){
+  var kbps=Math.round(32*Math.pow(10,(q-10)/90));
+  var sr=q>=70?48000:q>=45?44100:q>=28?32000:22050;
+  return {kbps:kbps,sampleRate:sr,mono:$("audioMono").checked||q<32};
+}
+function videoParams(q){
+  var cap=parseInt($("videoHeight").value,10);
+  var h=cap||(q>=80?1080:q>=58?720:q>=40?480:q>=24?360:240);
+  var kbps=Math.round(180*Math.pow(44,(q-10)/90)*(h/720));
+  return {height:h,videoKbps:clamp(kbps,120,12000),audioKbps:q>=60?128:q>=38?96:64,fps:q>=45?30:24};
+}
+function pdfImageParams(q){
+  return {scale:lerp(0.85,2.2,(q-10)/90), q:lerp(0.4,0.92,(q-10)/90)};
+}
+function describeQuality(){
+  var q=quality(),ip=imageParams(q),ap=audioParams(q),vp=videoParams(q);
+  var img=ip.maxDim===Infinity?"imagen a tamaño original":"imagen hasta "+ip.maxDim+" px";
+  $("qualityHint").textContent="Con "+q+": "+img+" · audio MP3 a "+ap.kbps+" kbps"+(ap.mono?", mono":"")+" · vídeo hasta "+vp.height+"p a unos "+vp.videoKbps+" kbps · ZIP nivel "+zipLevel()+" de 9.";
+}
+
+/* ---------- cola y pintado ---------- */
+function addFiles(files){
+  var added=0;
+  Array.prototype.forEach.call(files,function(file){
+    var item={id:nextId++,file:file,type:detectType(file),url:URL.createObjectURL(file),
+      result:null,status:"",statusKind:"",progress:-1,meta:"",duration:0,w:0,h:0,pages:0};
+    queue.push(item);added++;probe(item);
+  });
+  if(added)render();
+}
+function probe(item){
+  var done=function(){render()};
+  if(item.type==="image"){
+    var img=new Image();
+    img.onload=function(){item.w=img.naturalWidth;item.h=img.naturalHeight;item.meta=item.w+" × "+item.h+" px";done()};
+    img.onerror=done;img.src=item.url;
+  }else if(item.type==="audio"||item.type==="video"){
+    var el=document.createElement(item.type);
+    el.preload="metadata";
+    el.onloadedmetadata=function(){
+      item.duration=el.duration;
+      if(item.type==="video"){item.w=el.videoWidth;item.h=el.videoHeight;
+        item.meta=item.w+" × "+item.h+" px · "+fmtDur(item.duration);}
+      else item.meta="Duración "+fmtDur(item.duration);
+      done();
+    };
+    el.onerror=done;el.src=item.url;
+  }else if(item.type==="pdf"&&window.PDFLib){
+    item.file.arrayBuffer().then(function(buf){
+      return PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
+    }).then(function(doc){
+      item.pages=doc.getPageCount();
+      item.meta=item.pages+(item.pages===1?" página":" páginas");
+      done();
+    }).catch(function(){});
+  }else if(item.type==="text"){
+    item.file.text().then(function(t){
+      var lines=t.split(/\n/).length;
+      item.meta=lines.toLocaleString("es-ES")+" líneas · "+t.length.toLocaleString("es-ES")+" caracteres";
+      done();
+    }).catch(function(){});
+  }else if(item.type==="zip"&&window.JSZip){
+    JSZip.loadAsync(item.file).then(function(z){
+      var n=Object.keys(z.files).filter(function(k){return !z.files[k].dir}).length;
+      item.meta=n+(n===1?" archivo dentro":" archivos dentro");
+      done();
+    }).catch(function(){});
+  }
+}
+function savedPct(item){
+  if(!item.result||!item.file.size)return null;
+  return (1-item.result.blob.size/item.file.size)*100;
+}
+function render(){
+  var box=$("queue");
+  $("compressBtn").disabled=!queue.length||working;
+  $("zipOriginalsBtn").disabled=!queue.length||working;
+  $("queueActions").hidden=!queue.length;
+  var doneItems=queue.filter(function(i){return i.result});
+  $("downloadZipBtn").disabled=!doneItems.length||working;
+  var totals=$("totals");
+  if(doneItems.length){
+    var before=doneItems.reduce(function(s,i){return s+i.file.size},0);
+    var after=doneItems.reduce(function(s,i){return s+i.result.blob.size},0);
+    var pct=before?(1-after/before)*100:0;
+    totals.className="totals show";
+    totals.innerHTML='<span class="pct">'+(pct>=0?"−":"+")+Math.abs(pct).toFixed(1).replace(".",",")+" %</span>"+
+      "<span>"+fmtBytes(before)+'</span><span class="sep">→</span><span>'+fmtBytes(after)+"</span>"+
+      '<span class="sep">· ahorras '+fmtBytes(Math.max(0,before-after))+" en "+doneItems.length+(doneItems.length===1?" archivo":" archivos")+"</span>";
+  }else{totals.className="totals";totals.innerHTML=""}
+  if(!queue.length){
+    box.innerHTML='<p class="empty">Todavía no hay nada. Elige unos archivos arriba y a comprimir.</p>';
+    return;
+  }
+  box.innerHTML=queue.map(function(item){
+    var pct=savedPct(item);
+    var thumb=item.type==="image"
+      ?'<div class="thumb"><img src="'+item.url+'" alt=""></div>'
+      :'<div class="thumb">'+ICONS[item.type]+"</div>";
+    var html='<article class="card" data-id="'+item.id+'"><div class="card-top">'+thumb+
+      '<div class="card-main"><div class="fname">'+esc(item.file.name)+"</div>"+
+      '<div class="fmeta">'+TYPE_LABEL[item.type]+" · "+fmtBytes(item.file.size)+(item.meta?" · "+esc(item.meta):"")+"</div></div>"+
+      '<button class="icon-btn" data-remove="'+item.id+'" aria-label="Quitar '+esc(item.file.name)+' de la lista" '+(working?"disabled":"")+">✕</button></div>";
+    if(item.result){
+      var afterW=item.file.size?clamp(item.result.blob.size/item.file.size*100,1.5,100):100;
+      html+='<div class="bars">'+
+        '<div class="bar-row"><span>Antes</span><div class="bar"><i style="width:100%"></i></div><span class="val">'+fmtBytes(item.file.size)+"</span></div>"+
+        '<div class="bar-row"><span>Después</span><div class="bar after"><i style="width:'+afterW+'%"></i></div><span class="val">'+fmtBytes(item.result.blob.size)+"</span></div></div>";
+      if(pct>=0.05)html+='<span class="saved">Ahorras un '+pct.toFixed(1).replace(".",",")+" % ("+fmtBytes(item.file.size-item.result.blob.size)+")</span>";
+      else if(pct>-0.05)html+='<span class="saved bad">Queda prácticamente igual: ya venía muy comprimido</span>';
+      else html+='<span class="saved bad">Sale un '+Math.abs(pct).toFixed(1).replace(".",",")+" % más grande: ya venía muy comprimido, sube la compresión o quédate el original</span>";
+      if(item.result.note)html+='<div class="status warn">'+esc(item.result.note)+"</div>";
+      html+='<div class="card-actions"><a class="btn btn-main btn-small" href="'+item.result.url+'" download="'+esc(item.result.name)+'">Descargar '+esc(item.result.name)+"</a></div>";
+      html+=compareHtml(item);
+    }
+    if(item.progress>=0){
+      html+='<div class="progress show"><i style="width:'+Math.round(item.progress*100)+'%"></i></div>';
+    }
+    if(item.status){
+      html+='<div class="status '+(item.statusKind||"")+'" aria-live="polite">'+esc(item.status)+"</div>";
+    }
+    html+="</article>";
+    return html;
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("[data-remove]"),function(btn){
+    btn.addEventListener("click",function(){
+      var id=parseInt(btn.getAttribute("data-remove"),10);
+      var it=queue.filter(function(i){return i.id===id})[0];
+      if(it){URL.revokeObjectURL(it.url);if(it.result)URL.revokeObjectURL(it.result.url)}
+      queue=queue.filter(function(i){return i.id!==id});
+      render();
+    });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll(".cmp-range"),function(range){
+    range.addEventListener("input",function(){
+      var wrap=range.parentElement.querySelector(".cmp-wrap");
+      var after=wrap.querySelector(".after-img");
+      after.style.clipPath="inset(0 0 0 "+range.value+"%)";
+    });
+  });
+}
+function compareHtml(item){
+  if(item.type==="image"){
+    return '<div class="compare"><div class="cap"><span>Antes</span><span>Después</span></div>'+
+      '<div class="cmp-wrap"><img src="'+item.url+'" alt="Imagen original">'+
+      '<img class="after-img" src="'+item.result.url+'" alt="Imagen comprimida" style="clip-path:inset(0 0 0 50%)"></div>'+
+      '<input class="cmp-range" type="range" min="0" max="100" value="50" aria-label="Comparar antes y después"></div>';
+  }
+  if(item.type==="audio"){
+    return '<div class="media-pair">'+
+      '<figure><figcaption>Antes · '+fmtBytes(item.file.size)+'</figcaption><audio controls preload="metadata" src="'+item.url+'"></audio></figure>'+
+      '<figure><figcaption>Después · '+fmtBytes(item.result.blob.size)+'</figcaption><audio controls preload="metadata" src="'+item.result.url+'"></audio></figure></div>';
+  }
+  if(item.type==="video"){
+    return '<div class="media-pair">'+
+      '<figure><figcaption>Antes · '+fmtBytes(item.file.size)+'</figcaption><video controls playsinline preload="metadata" src="'+item.url+'"></video></figure>'+
+      '<figure><figcaption>Después · '+fmtBytes(item.result.blob.size)+'</figcaption><video controls playsinline preload="metadata" src="'+item.result.url+'"></video></figure></div>';
+  }
+  return "";
+}
+function setStatus(item,msg,kind,progress){
+  item.status=msg||"";item.statusKind=kind||"";
+  if(progress!==undefined)item.progress=progress;
+  render();
+}
+
+/* ---------- imagen ---------- */
+function loadBitmap(file,url){
+  if(window.createImageBitmap){
+    return createImageBitmap(file).catch(function(){return loadImg(url)});
+  }
+  return loadImg(url);
+}
+function loadImg(url){
+  return new Promise(function(res,rej){
+    var img=new Image();
+    img.onload=function(){res(img)};
+    img.onerror=function(){rej(new Error("No he podido leer esta imagen. Si es HEIC de iPhone, ábrela en Fotos y compártela como JPG, o prueba en Safari."))};
+    img.src=url;
+  });
+}
+function canvasBlob(canvas,type,q){
+  return new Promise(function(res,rej){
+    canvas.toBlob(function(b){b?res(b):rej(new Error("Este navegador no sabe guardar en ese formato; prueba JPG."))},type,q);
+  });
+}
+function drawScaled(src,sw,sh,maxDim){
+  var scale=maxDim===Infinity?1:Math.min(1,maxDim/Math.max(sw,sh));
+  var w=Math.max(1,Math.round(sw*scale)),h=Math.max(1,Math.round(sh*scale));
+  var c=document.createElement("canvas");c.width=w;c.height=h;
+  var ctx=c.getContext("2d");
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(src,0,0,w,h);
+  return {canvas:c,w:w,h:h};
+}
+function hasAlpha(canvas){
+  try{
+    var ctx=canvas.getContext("2d");
+    var d=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    for(var i=3;i<d.length;i+=16*4){if(d[i]<250)return true}
+    return false;
+  }catch(e){return false}
+}
+async function compressImage(item){
+  var q=quality(),p=imageParams(q),target=targetBytes();
+  var src=await loadBitmap(item.file,item.url);
+  var sw=src.width||src.naturalWidth,sh=src.height||src.naturalHeight;
+  var fmt=$("imgFormat").value;
+  var drawn=drawScaled(src,sw,sh,p.maxDim);
+  if(fmt==="auto"){
+    fmt=(extOf(item.file.name)==="png"&&hasAlpha(drawn.canvas))?"image/png":"image/jpeg";
+  }
+  if(fmt==="image/jpeg"){
+    var ctx=drawn.canvas.getContext("2d");
+    ctx.globalCompositeOperation="destination-over";
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,drawn.w,drawn.h);
+  }
+  var blob=await canvasBlob(drawn.canvas,fmt,p.q);
+  var note="";
+  if(target&&blob.size>target){
+    /* busca calidad y, si hace falta, tamaño, hasta caber */
+    var lo=0.08,hi=p.q,best=null,scaleDim=p.maxDim===Infinity?Math.max(sw,sh):p.maxDim;
+    for(var round=0;round<4&&!best;round++){
+      for(var i=0;i<7;i++){
+        if(cancelFlag)throw new Error("cancelado");
+        var mid=(lo+hi)/2;
+        var d2=drawScaled(src,sw,sh,scaleDim);
+        if(fmt==="image/jpeg"){
+          var c2=d2.canvas.getContext("2d");
+          c2.globalCompositeOperation="destination-over";c2.fillStyle="#ffffff";c2.fillRect(0,0,d2.w,d2.h);
+        }
+        var b2=await canvasBlob(d2.canvas,fmt,fmt==="image/png"?undefined:mid);
+        if(b2.size<=target){best={blob:b2,w:d2.w,h:d2.h};lo=mid}
+        else hi=mid;
+        if(fmt==="image/png")break;
+      }
+      if(!best){scaleDim=Math.round(scaleDim*0.7);lo=0.08;hi=Math.max(p.q,0.5);
+        if(scaleDim<160)break;}
+    }
+    if(best){blob=best.blob;drawn=best}
+    else note="Ni a la mínima calidad cabe en "+fmtBytes(target)+"; te dejo lo más pequeño que he conseguido.";
+  }
+  var ext=fmt==="image/png"?"png":fmt==="image/webp"?"webp":"jpg";
+  return {blob:blob,name:baseName(item.file.name)+"-comprimida."+ext,
+    note:(drawn.w!==sw||drawn.h!==sh?("Queda a "+drawn.w+" × "+drawn.h+" px. "):"")+note};
+}
+
+/* ---------- audio ---------- */
+function encodeWav(buffer){
+  var ch=buffer.numberOfChannels,sr=buffer.sampleRate,len=buffer.length;
+  var bytes=44+len*ch*2,ab=new ArrayBuffer(bytes),v=new DataView(ab);
+  function str(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))}
+  str(0,"RIFF");v.setUint32(4,bytes-8,true);str(8,"WAVEfmt ");
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);
+  v.setUint16(34,16,true);str(36,"data");v.setUint32(40,len*ch*2,true);
+  var chans=[];for(var c=0;c<ch;c++)chans.push(buffer.getChannelData(c));
+  var off=44;
+  for(var i=0;i<len;i++)for(var c2=0;c2<ch;c2++){
+    var s=clamp(chans[c2][i],-1,1);
+    v.setInt16(off,s<0?s*0x8000:s*0x7FFF,true);off+=2;
+  }
+  return new Blob([ab],{type:"audio/wav"});
+}
+async function compressAudio(item){
+  var q=quality(),p=audioParams(q),target=targetBytes();
+  var fmt=$("audioFormat").value,note="";
+  setStatus(item,"Leyendo el audio…","",0.1);
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw new Error("Este navegador no puede procesar audio.");
+  var ctx=new AC();
+  var decoded;
+  try{
+    decoded=await ctx.decodeAudioData(await item.file.arrayBuffer());
+  }catch(e){
+    throw new Error("No he podido leer este audio. Prueba con MP3, WAV, M4A u OGG; algunos formatos (WMA, FLAC raro) no los abre el navegador.");
+  }finally{ctx.close()}
+  var duration=decoded.duration;
+  if(target&&fmt==="mp3"){
+    var kbps=Math.floor(target*8/duration/1000);
+    if(kbps<24){note="Ni a 24 kbps cabe en "+fmtBytes(target)+" para "+fmtDur(duration)+"; sale a 24 kbps, lo mínimo razonable.";kbps=24}
+    p.kbps=clamp(kbps,24,320);
+    if(p.kbps<=64)p.mono=true;
+    if(p.kbps<=48)p.sampleRate=Math.min(p.sampleRate,32000);
+  }
+  if(target&&fmt==="wav")note="El WAV no se puede ajustar a un tamaño objetivo; para eso usa MP3.";
+  var channels=p.mono?1:Math.min(2,decoded.numberOfChannels);
+  var sr=p.sampleRate;
+  setStatus(item,"Convirtiendo a "+(fmt==="mp3"?("MP3 "+p.kbps+" kbps"):"WAV")+(channels===1?", mono":", estéreo")+"…","",0.35);
+  var off=new OfflineAudioContext(channels,Math.ceil(duration*sr),sr);
+  var srcNode=off.createBufferSource();srcNode.buffer=decoded;
+  srcNode.connect(off.destination);srcNode.start();
+  var rendered=await off.startRendering();
+  if(cancelFlag)throw new Error("cancelado");
+  if(fmt==="wav"){
+    return {blob:encodeWav(rendered),name:baseName(item.file.name)+"-comprimido.wav",note:note};
+  }
+  if(!window.lamejs)throw new Error("No ha cargado el codificador MP3 (¿sin conexión?). Recarga la página o elige WAV.");
+  var enc=new lamejs.Mp3Encoder(channels,sr,p.kbps);
+  var left=rendered.getChannelData(0);
+  var right=channels>1?rendered.getChannelData(1):null;
+  var parts=[],block=1152*8;
+  function to16(arr,start,n){
+    var out=new Int16Array(n);
+    for(var i=0;i<n;i++){var s=clamp(arr[start+i]||0,-1,1);out[i]=s<0?s*0x8000:s*0x7FFF}
+    return out;
+  }
+  for(var i2=0;i2<rendered.length;i2+=block){
+    if(cancelFlag)throw new Error("cancelado");
+    var n=Math.min(block,rendered.length-i2);
+    var data=channels>1
+      ?enc.encodeBuffer(to16(left,i2,n),to16(right,i2,n))
+      :enc.encodeBuffer(to16(left,i2,n));
+    if(data.length)parts.push(new Uint8Array(data));
+    if(i2%(block*40)===0){
+      setStatus(item,"Codificando MP3…","",0.35+0.6*(i2/rendered.length));
+      await new Promise(function(r){setTimeout(r,0)});
+    }
+  }
+  var end=enc.flush();
+  if(end.length)parts.push(new Uint8Array(end));
+  return {blob:new Blob(parts,{type:"audio/mpeg"}),
+    name:baseName(item.file.name)+"-comprimido.mp3",
+    note:(p.kbps+" kbps"+(channels===1?", mono":", estéreo")+". ")+note};
+}
+
+/* ---------- vídeo ---------- */
+function pickVideoMime(){
+  if(!window.MediaRecorder)return null;
+  var candidates=[
+    'video/mp4;codecs="avc1.640028,mp4a.40.2"',"video/mp4",
+    'video/webm;codecs="vp9,opus"','video/webm;codecs="vp8,opus"',"video/webm"
+  ];
+  for(var i=0;i<candidates.length;i++){
+    try{if(MediaRecorder.isTypeSupported(candidates[i]))return candidates[i]}catch(e){}
+  }
+  return null;
+}
+function compressVideo(item){
+  return new Promise(function(resolve,reject){
+    var q=quality(),p=videoParams(q),target=targetBytes();
+    var mime=pickVideoMime();
+    if(!mime){reject(new Error("Este navegador no puede recomprimir vídeo. Prueba en Chrome o Safari actualizado."));return}
+    var video=document.createElement("video");
+    video.src=item.url;video.playsInline=true;video.preload="auto";
+    var settled=false;
+    function fail(msg){if(!settled){settled=true;cleanup();reject(new Error(msg))}}
+    var audioCtx=null,raf=0,recorder=null,stream=null;
+    function cleanup(){
+      cancelAnimationFrame(raf);
+      try{video.pause()}catch(e){}
+      if(audioCtx)audioCtx.close().catch(function(){});
+      if(stream)stream.getTracks().forEach(function(t){t.stop()});
+    }
+    video.onerror=function(){fail("No he podido leer este vídeo. Los MKV y AVI no los abre el navegador; prueba con MP4, MOV o WebM.")};
+    video.onloadedmetadata=function(){
+      var duration=video.duration;
+      if(!isFinite(duration)||!duration){
+        /* algunos WebM no declaran duración: se busca al final para averiguarla */
+        video.currentTime=1e7;
+        video.ontimeupdate=function(){
+          video.ontimeupdate=null;
+          duration=video.duration;video.currentTime=0;
+          if(isFinite(duration)&&duration)start(duration);
+          else fail("No he podido saber cuánto dura este vídeo.");
+        };
+        return;
+      }
+      start(duration);
+    };
+    function start(duration){
+      var note="";
+      var audioKbps=p.audioKbps,videoKbps=p.videoKbps;
+      if(target){
+        var totalKbps=Math.floor(target*8/duration/1000);
+        audioKbps=clamp(Math.round(totalKbps*0.12),32,128);
+        videoKbps=totalKbps-audioKbps;
+        if(videoKbps<80){videoKbps=80;note="Ni al mínimo cabe en "+fmtBytes(target)+" para "+fmtDur(duration)+"; sale lo más pequeño posible."}
+      }
+      var scale=Math.min(1,p.height/(video.videoHeight||p.height));
+      var w=Math.max(2,Math.round((video.videoWidth||640)*scale/2)*2);
+      var h=Math.max(2,Math.round((video.videoHeight||360)*scale/2)*2);
+      var canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+      var ctx2=canvas.getContext("2d");
+      if(!canvas.captureStream){fail("Este navegador no permite capturar el vídeo para recomprimirlo. Prueba en Chrome.");return}
+      var canvasStream=canvas.captureStream(p.fps);
+      var tracks=canvasStream.getVideoTracks().slice();
+      try{
+        var AC=window.AudioContext||window.webkitAudioContext;
+        audioCtx=new AC();
+        var srcNode=audioCtx.createMediaElementSource(video);
+        var dest=audioCtx.createMediaStreamDestination();
+        srcNode.connect(dest);
+        dest.stream.getAudioTracks().forEach(function(t){tracks.push(t)});
+      }catch(e){note=(note?note+" ":"")+"No he podido capturar el audio: saldrá mudo."}
+      stream=new MediaStream(tracks);
+      var chunks=[];
+      try{
+        recorder=new MediaRecorder(stream,{mimeType:mime,
+          videoBitsPerSecond:videoKbps*1000,audioBitsPerSecond:audioKbps*1000});
+      }catch(e){fail("Este navegador ha rechazado el formato de salida del vídeo.");return}
+      recorder.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+      recorder.onerror=function(){fail("La grabación del vídeo ha fallado a mitad.")};
+      recorder.onstop=function(){
+        if(settled)return;settled=true;cleanup();
+        if(cancelFlag){reject(new Error("cancelado"));return}
+        var isMp4=mime.indexOf("mp4")>=0;
+        var blob=new Blob(chunks,{type:isMp4?"video/mp4":"video/webm"});
+        if(!blob.size){reject(new Error("El vídeo ha salido vacío; prueba con otro archivo o en Chrome."));return}
+        resolve({blob:blob,
+          name:baseName(item.file.name)+"-comprimido."+(isMp4?"mp4":"webm"),
+          note:(w+" × "+h+" px, unos "+videoKbps+" kbps de vídeo. ")+note});
+      };
+      function draw(){
+        ctx2.drawImage(video,0,0,w,h);
+        var pct=duration?clamp(video.currentTime/duration,0,1):0;
+        setStatus(item,"Recomprimiendo vídeo en tiempo real… "+fmtDur(video.currentTime)+" de "+fmtDur(duration)+". No cierres esta pestaña.","",pct);
+        if(cancelFlag){try{recorder.stop()}catch(e){}return}
+        if(!video.ended)raf=requestAnimationFrame(draw);
+      }
+      video.onended=function(){setTimeout(function(){try{recorder.stop()}catch(e){}},250)};
+      setStatus(item,"Preparando el vídeo…","",0);
+      recorder.start(500);
+      if(audioCtx&&audioCtx.resume)audioCtx.resume();
+      video.play().then(function(){draw()}).catch(function(){
+        fail("El navegador no me ha dejado reproducir el vídeo para recomprimirlo. Toca Comprimir otra vez.");
+      });
+    }
+  });
+}
+
+/* ---------- texto y archivos sueltos ---------- */
+async function gzipBlob(blob){
+  if(!window.CompressionStream)throw new Error("Este navegador no sabe hacer GZ; elige ZIP.");
+  var stream=blob.stream().pipeThrough(new CompressionStream("gzip"));
+  return await new Response(stream).blob();
+}
+async function makeZip(entries){
+  if(!window.JSZip)throw new Error("No ha cargado el creador de ZIP (¿sin conexión?). Recarga la página.");
+  var zip=new JSZip();
+  var date=stripMeta()?new Date(1980,0,1):new Date();
+  entries.forEach(function(en){
+    zip.file(en.name,en.blob,{compression:"DEFLATE",compressionOptions:{level:zipLevel()},date:date});
+  });
+  return await zip.generateAsync({type:"blob",compression:"DEFLATE",
+    compressionOptions:{level:zipLevel()}},
+    function(meta){});
+}
+async function compressText(item){
+  var text=await item.file.text();
+  var note="";
+  if($("textClean").checked){
+    var before=text.length;
+    text=text.replace(/[ \t]+$/gm,"").replace(/\n{3,}/g,"\n\n");
+    if(text.length<before)note="Espacios de sobra limpiados. ";
+  }
+  var blob=new Blob([text],{type:"text/plain;charset=utf-8"});
+  var target=targetBytes();
+  var out,name;
+  if($("textMode").value==="gz"){
+    out=await gzipBlob(blob);name=item.file.name+".gz";
+  }else{
+    out=await makeZip([{name:item.file.name,blob:blob}]);
+    name=baseName(item.file.name)+".zip";
+  }
+  if(target&&out.size>target)note+="Ni al máximo nivel cabe en "+fmtBytes(target)+" sin quitar contenido.";
+  return {blob:out,name:name,note:note};
+}
+async function compressOther(item){
+  var out=await makeZip([{name:item.file.name,blob:item.file}]);
+  var target=targetBytes(),note="";
+  if(target&&out.size>target)note="Este tipo de archivo ya viene comprimido por dentro; no cabe en "+fmtBytes(target)+" sin perderlo.";
+  return {blob:out,name:baseName(item.file.name)+".zip",note:note};
+}
+async function compressZip(item){
+  if(!window.JSZip)throw new Error("No ha cargado el lector de ZIP (¿sin conexión?). Recarga la página.");
+  var src=await JSZip.loadAsync(item.file);
+  var entries=[];
+  var names=Object.keys(src.files);
+  for(var i=0;i<names.length;i++){
+    var f=src.files[names[i]];
+    if(f.dir)continue;
+    entries.push({name:names[i],blob:await f.async("blob")});
+  }
+  if(!entries.length)throw new Error("Este ZIP está vacío.");
+  var out=await makeZip(entries);
+  var target=targetBytes(),note=entries.length+(entries.length===1?" archivo dentro":" archivos dentro")+", reempaquetado a nivel "+zipLevel()+" de 9.";
+  if(target&&out.size>target)note+=" Ni así cabe en "+fmtBytes(target)+": lo de dentro ya viene comprimido.";
+  return {blob:out,name:baseName(item.file.name)+"-comprimido.zip",note:note};
+}
+
+/* ---------- PDF ---------- */
+function clearPdfMeta(doc){
+  if(!stripMeta())return;
+  try{
+    doc.setTitle("");doc.setAuthor("");doc.setSubject("");
+    doc.setKeywords([]);doc.setProducer("");doc.setCreator("");
+    var d=new Date(1980,0,1);doc.setCreationDate(d);doc.setModificationDate(d);
+  }catch(e){}
+}
+async function pdfTextMode(item,buf){
+  var doc=await PDFLib.PDFDocument.load(buf);
+  clearPdfMeta(doc);
+  var bytes=await doc.save({useObjectStreams:true});
+  return new Blob([bytes],{type:"application/pdf"});
+}
+async function pdfImageMode(item,buf,scale,jpegQ){
+  if(!window.pdfjsLib)throw new Error("No ha cargado el lector de PDF (¿sin conexión?). Recarga la página.");
+  var pdf=await pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;
+  var out=await PDFLib.PDFDocument.create();
+  for(var i=1;i<=pdf.numPages;i++){
+    if(cancelFlag)throw new Error("cancelado");
+    setStatus(item,"Página "+i+" de "+pdf.numPages+"…","",i/pdf.numPages);
+    var page=await pdf.getPage(i);
+    var viewport=page.getViewport({scale:scale});
+    var canvas=document.createElement("canvas");
+    canvas.width=Math.round(viewport.width);canvas.height=Math.round(viewport.height);
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({canvasContext:ctx,viewport:viewport}).promise;
+    var jpg=await canvasBlob(canvas,"image/jpeg",jpegQ);
+    var img=await out.embedJpg(await jpg.arrayBuffer());
+    var base=page.getViewport({scale:1});
+    var p=out.addPage([base.width,base.height]);
+    p.drawImage(img,{x:0,y:0,width:base.width,height:base.height});
+    page.cleanup();
+  }
+  clearPdfMeta(out);
+  var bytes=await out.save({useObjectStreams:true});
+  return new Blob([bytes],{type:"application/pdf"});
+}
+async function compressPdf(item){
+  if(!window.PDFLib)throw new Error("No ha cargado la librería de PDF (¿sin conexión?). Recarga la página.");
+  var buf=await item.file.arrayBuffer();
+  var mode=$("pdfMode").value,target=targetBytes(),q=quality();
+  var note="";
+  if(mode==="image"){
+    var p=pdfImageParams(q);
+    var blob=await pdfImageMode(item,buf,p.scale,p.q);
+    if(target){
+      var tries=0;
+      while(blob.size>target&&tries<3){
+        tries++;p.scale*=0.75;p.q=Math.max(0.3,p.q-0.15);
+        setStatus(item,"Aún no cabe en "+fmtBytes(target)+": aprieto más…","",0);
+        blob=await pdfImageMode(item,buf,p.scale,p.q);
+      }
+      if(blob.size>target)note="Ni así cabe en "+fmtBytes(target)+"; te dejo lo más pequeño conseguido. ";
+    }
+    return {blob:blob,name:baseName(item.file.name)+"-comprimido.pdf",
+      note:note+"Páginas como imagen: el texto ya no se puede seleccionar ni copiar."};
+  }
+  var blob2;
+  try{
+    blob2=await pdfTextMode(item,buf);
+  }catch(e){
+    if(/encrypt/i.test(e.message||""))throw new Error("Este PDF está protegido con contraseña; quítasela antes y vuelve a probar.");
+    throw new Error("No he podido leer este PDF. Puede estar dañado o protegido.");
+  }
+  if(mode==="auto"&&target&&blob2.size>target){
+    setStatus(item,"Conservando el texto no cabe en "+fmtBytes(target)+": paso a páginas como imagen…","",0);
+    var p2=pdfImageParams(Math.min(q,55));
+    var blob3=await pdfImageMode(item,buf,p2.scale,p2.q);
+    var tries2=0;
+    while(blob3.size>target&&tries2<3){
+      tries2++;p2.scale*=0.75;p2.q=Math.max(0.3,p2.q-0.15);
+      blob3=await pdfImageMode(item,buf,p2.scale,p2.q);
+    }
+    if(blob3.size<blob2.size){
+      return {blob:blob3,name:baseName(item.file.name)+"-comprimido.pdf",
+        note:(blob3.size>target?("Ni así cabe en "+fmtBytes(target)+". "):"")+"Páginas como imagen para que quepa: el texto ya no se puede seleccionar."};
+    }
+  }
+  if(target&&blob2.size>target)note="Conservando el texto no cabe en "+fmtBytes(target)+". Elige «Máxima compresión» en los ajustes de PDF si te vale perder el texto seleccionable.";
+  else if(blob2.size>=item.file.size*0.98)note="Este PDF ya venía apretado; apenas se puede bajar sin convertirlo en imágenes (ajustes de PDF → Máxima compresión).";
+  return {blob:blob2,name:baseName(item.file.name)+"-comprimido.pdf",note:note};
+}
+
+/* ---------- proceso principal ---------- */
+var COMPRESSORS={image:compressImage,audio:compressAudio,video:compressVideo,
+  text:compressText,pdf:compressPdf,zip:compressZip,other:compressOther};
+
+async function runAll(){
+  if(working||!queue.length)return;
+  working=true;cancelFlag=false;
+  $("cancelBtn").hidden=false;render();
+  for(var i=0;i<queue.length;i++){
+    var item=queue[i];
+    if(cancelFlag)break;
+    if(item.result){URL.revokeObjectURL(item.result.url);item.result=null}
+    setStatus(item,"Comprimiendo…","",0);
+    try{
+      var res=await COMPRESSORS[item.type](item);
+      if(cancelFlag)throw new Error("cancelado");
+      res.url=URL.createObjectURL(res.blob);
+      item.result=res;
+      setStatus(item,"Listo.","",-1);
+    }catch(e){
+      if(e.message==="cancelado"){setStatus(item,"Cancelado.","warn",-1);break}
+      setStatus(item,e.message||"Algo ha fallado con este archivo.","err",-1);
+    }
+  }
+  working=false;$("cancelBtn").hidden=true;render();
+}
+function downloadBlob(blob,name){
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+}
+async function zipAndDownload(entries,label){
+  if(!entries.length)return;
+  var btn=$("downloadZipBtn");btn.disabled=true;
+  try{
+    var blob=await makeZip(entries);
+    var name=($("zipName").value.trim()||"comprimidos").replace(/[\\/:*?"<>|]/g,"-")+".zip";
+    downloadBlob(blob,name);
+  }catch(e){
+    $("workHint").textContent=e.message;
+  }finally{render()}
+}
+
+/* ---------- eventos ---------- */
+var drop=$("drop"),picker=$("picker");
+drop.addEventListener("click",function(){picker.click()});
+drop.addEventListener("keydown",function(e){
+  if(e.key==="Enter"||e.key===" "){e.preventDefault();picker.click()}
+});
+picker.addEventListener("change",function(){
+  addFiles(picker.files);picker.value="";
+});
+["dragenter","dragover"].forEach(function(ev){
+  drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add("over")});
+});
+["dragleave","drop"].forEach(function(ev){
+  drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove("over")});
+});
+drop.addEventListener("drop",function(e){
+  if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files);
+});
+document.addEventListener("paste",function(e){
+  if(e.clipboardData&&e.clipboardData.files.length)addFiles(e.clipboardData.files);
+});
+
+var presetBtns=Array.prototype.slice.call(document.querySelectorAll("#presets button"));
+function syncPresets(){
+  var q=quality();
+  presetBtns.forEach(function(b){
+    b.setAttribute("aria-pressed",parseInt(b.getAttribute("data-q"),10)===q?"true":"false");
+  });
+  $("qualityOut").textContent=q;
+  describeQuality();
+}
+presetBtns.forEach(function(b){
+  b.addEventListener("click",function(){
+    $("quality").value=b.getAttribute("data-q");syncPresets();
+  });
+});
+$("quality").addEventListener("input",syncPresets);
+$("audioMono").addEventListener("change",describeQuality);
+$("videoHeight").addEventListener("change",describeQuality);
+$("targetOn").addEventListener("change",function(){
+  $("targetRow").hidden=!$("targetOn").checked;
+});
+
+$("compressBtn").addEventListener("click",runAll);
+$("cancelBtn").addEventListener("click",function(){cancelFlag=true});
+$("clearBtn").addEventListener("click",function(){
+  queue.forEach(function(i){URL.revokeObjectURL(i.url);if(i.result)URL.revokeObjectURL(i.result.url)});
+  queue=[];render();
+});
+$("downloadZipBtn").addEventListener("click",function(){
+  var entries=queue.filter(function(i){return i.result})
+    .map(function(i){return{name:i.result.name,blob:i.result.blob}});
+  zipAndDownload(entries);
+});
+$("zipOriginalsBtn").addEventListener("click",function(){
+  var entries=queue.map(function(i){return{name:i.file.name,blob:i.file}});
+  zipAndDownload(entries);
+});
+
+syncPresets();
+render();
+})();
+</script>
+</body>
+</html>
